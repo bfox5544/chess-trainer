@@ -9,6 +9,7 @@ export const MOVE_KINDS = {
   brilliant: { label: "Brilliant move", symbol: "!!" },
   great: { label: "Great move", symbol: "!" },
   best: { label: "Best move", symbol: "★" },
+  forced: { label: "Forced move", symbol: "□" }, // the only legal move
   good: { label: "Good move", symbol: "✓" },
   book: { label: "Book move", symbol: "≡" },
   inaccuracy: { label: "Inaccuracy", symbol: "?!" },
@@ -21,6 +22,7 @@ export const HIGHLIGHTS = ["brilliant", "great"];
 
 export function moveKind(move) {
   if (move.highlight) return move.highlight;
+  if (move.is_forced) return "forced"; // never an error: there was no choice
   if (move.classification !== "good") return move.classification;
   if (move.in_book) return "book";
   return move.is_best ? "best" : "good";

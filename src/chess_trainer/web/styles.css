@@ -32,6 +32,7 @@
   --c-brilliant: #3cc9c0;
   --c-great: #6f9fe6;
   --c-best: #5cc08d;
+  --c-forced: #9aa1ad;
   --c-good: #8fc3a5;
   --c-book: #b79f7c;
   --c-inaccuracy: #e6c54a;
@@ -96,6 +97,7 @@ strong { font-weight: 650; }
 .cls-brilliant { color: var(--c-brilliant); }
 .cls-great { color: var(--c-great); }
 .cls-best { color: var(--c-best); }
+.cls-forced { color: var(--c-forced); }
 .cls-good { color: var(--c-good); }
 .cls-book { color: var(--c-book); }
 .cls-inaccuracy { color: var(--c-inaccuracy); }
