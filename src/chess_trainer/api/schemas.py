@@ -208,24 +208,16 @@ class UserGameOut(ApiModel):
 
 
 class KeyMomentOut(ApiModel):
-    ply: int = Field(description="The user's move; the exercise is the position before it.")
+    ply: int = Field(description="The move the moment is about.")
     move_number: int
     color: Color
-    kind: str = Field(description="mistake, missed, punished, great or brilliant.")
+    san: str
+    kind: str = Field(description="mistake, missed, punished, opponent, great or brilliant.")
     title: str
     text: str
-    fen: str
-    played_uci: str
-    played_san: str
-    answer_uci: str = Field(description="The move to find.")
-    answer_san: str
-    answer_line: list[str] = Field(description="UCI from `fen`, starting with the answer.")
-    previous_uci: str | None = Field(description="The opponent's move that led here.")
-    previous_san: str | None
-    win_pct_before: float = Field(description="The user's, before the moment.")
+    win_pct_before: float = Field(description="The user's winning chances before the moment.")
     win_pct_after: float
     swing: float = Field(description="Win-% points at stake; moments are ranked by it.")
-    explanation: list[ReasonOut]
 
 
 class GameReportOut(ApiModel):
@@ -234,8 +226,7 @@ class GameReportOut(ApiModel):
     black: StatsOut
     moves: list[MoveOut]
     key_moments: list[KeyMomentOut] = Field(
-        description="The linked accounts' turning points, in game order: each a position "
-        "to find the right move in."
+        description="The game's turning points from the linked accounts' side, in game order."
     )
 
 

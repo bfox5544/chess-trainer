@@ -117,14 +117,9 @@ def test_games_and_game_report(client: TestClient, account_id: int, analyzed: in
     )
     # The account plays Black: its blunder is the game's one key moment.
     (moment,) = report["key_moments"]
-    assert (moment["ply"], moment["kind"], moment["title"]) == (5, "mistake", "Your blunder")
-    assert (moment["played_san"], moment["answer_san"], moment["answer_uci"]) == (
-        "Nf6",
-        "g6",
-        "g7g6",
-    )
-    assert moment["fen"] == blunder["fen_before"] and moment["previous_san"] == "Qh5"
-    assert moment["explanation"] == blunder["explanation"]
+    assert (moment["ply"], moment["san"], moment["kind"]) == (5, "Nf6", "mistake")
+    assert moment["title"] == "Your blunder"
+    assert moment["text"].endswith("g6 was better.")
 
 
 def test_weakness_report(client: TestClient, user_id: int, analyzed: int) -> None:

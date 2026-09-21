@@ -98,15 +98,9 @@ export async function renderGame(container, context, gameId, startPly) {
   let showingBest = false;
 
   const coachPanel = panel(null, coach);
-  // Turning points as "find the move" exercises on this board.
+  // The game's turning points; clicking one shows that move.
   const keyMoments = report.key_moments.length
-    ? createKeyMoments({
-        board,
-        moments: report.key_moments,
-        moves,
-        onReview: (ply) => show(ply ?? current),
-        onActive: (active) => (coachPanel.hidden = active),
-      })
+    ? createKeyMoments({ moments: report.key_moments, moves, onSelect: (ply) => show(ply) })
     : null;
 
   const points = [whitePctBefore(moves[0]), ...moves.map(whitePctAfter)];
@@ -163,13 +157,13 @@ export async function renderGame(container, context, gameId, startPly) {
   }
 
   function show(index) {
-    if (keyMoments?.active()) keyMoments.stop(true);
     current = Math.max(-1, Math.min(moves.length - 1, index));
     showingBest = false;
     draw();
     updateClocks();
     graph.setCurrent(current);
     moveCells.forEach((cell, i) => cell.classList.toggle("current", i === current));
+    keyMoments?.setCurrent(moves[current]?.ply);
     // Scroll only the move list (never the page) to keep the current move in view.
     requestAnimationFrame(() => {
       const cell = moveCells[Math.max(current, 0)];
@@ -245,7 +239,7 @@ export async function renderGame(container, context, gameId, startPly) {
   function flip() {
     board.flip();
     placePlayers();
-    if (!keyMoments?.active()) draw(); // an exercise keeps its own position
+    draw();
   }
   document.addEventListener("keydown", onKey);
 
@@ -289,10 +283,7 @@ export async function renderGame(container, context, gameId, startPly) {
   );
   placePlayers();
   show(startPly !== undefined && moves[Number(startPly)] ? Number(startPly) : -1);
-  return () => {
-    keyMoments?.stop(true);
-    document.removeEventListener("keydown", onKey);
-  };
+  return () => document.removeEventListener("keydown", onKey);
 }
 
 export function arrowOf(uci) {

@@ -100,7 +100,7 @@ def build_game_report(
     moves = game_moves(session, game_id)
     explanations = [explain_at(moves, index) for index in range(len(moves))]
     moments = find_key_moments(
-        moves, explanations, tracked_colors(session, game_id), moment_config or KeyMomentConfig()
+        moves, tracked_colors(session, game_id), moment_config or KeyMomentConfig()
     )
     return GameReport(
         game,
