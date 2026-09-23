@@ -54,6 +54,15 @@ def test_import_job_stores_games_then_queues_analysis(
     assert job.result["analyze_job_id"] == child.id
 
 
+def test_an_import_job_can_fetch_every_game(
+    session: Session, bob: ChessAccount, job_context: JobContext
+) -> None:
+    job = queue.enqueue(session, JobKind.IMPORT, {"account_id": bob.id, "max_games": None})
+    assert work_once(session, job_context)
+    assert job.status is JobStatus.SUCCEEDED
+    assert job.result is not None and job.result["stored"] == 1
+
+
 def test_import_then_analyze_end_to_end(
     session: Session, bob: ChessAccount, job_context: JobContext, engine: FakeEngine
 ) -> None:

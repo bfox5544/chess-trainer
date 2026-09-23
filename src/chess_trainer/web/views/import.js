@@ -7,6 +7,7 @@ import { PLATFORM_LABEL, button, emptyState, notice, pageHeader, panel, platform
 
 const TIME_CLASSES = ["bullet", "blitz", "rapid", "classical", "correspondence"];
 const COUNTS = [10, 20, 50, 100, 200];
+const ALL = "all"; // the player's whole history (max_games: null)
 
 function platformSelect() {
   return h(
@@ -140,8 +141,13 @@ export function addAccountForm(context, { importAfter = true } = {}) {
 function accountRow(account, syncMinutes) {
   const error = notice("", "error");
   error.hidden = true;
-  let count = 20;
+  let count = 20; // null: every game
   const chosen = new Set();
+  const allNote = h(
+    "p",
+    { class: "muted small", hidden: true },
+    "All games reads your whole history from the site. Analysis then takes about a minute per new game, newest first; you can keep using the app, and it picks up where it left off if the worker restarts.",
+  );
   const toggles = TIME_CLASSES.map((name) =>
     h(
       "button",
@@ -185,7 +191,15 @@ function accountRow(account, syncMinutes) {
         "label",
         { class: "field-inline" },
         h("span", {}, "Most recent"),
-        select(COUNTS.map((n) => [String(n), `${n} games`]), "20", (value) => (count = Number(value)), "How many games"),
+        select(
+          [...COUNTS.map((n) => [String(n), `${n} games`]), [ALL, "All games"]],
+          "20",
+          (value) => {
+            count = value === ALL ? null : Number(value);
+            allNote.hidden = count !== null;
+          },
+          "How many games",
+        ),
       ),
       h("div", { class: "field-inline" }, h("span", {}, "Only"), h("div", { class: "toggle-group" }, toggles)),
       submit,
@@ -196,6 +210,7 @@ function accountRow(account, syncMinutes) {
       "Leave the time controls unselected to import everything. Games you already have are skipped.",
       syncMinutes && account.last_synced_at ? ` New games are also imported and analyzed automatically every ${plural(Math.round(syncMinutes), "minute")} while the worker runs.` : "",
     ),
+    allNote,
     error,
   );
 }

@@ -51,7 +51,7 @@ curl localhost:8000/users/1/puzzles      # puzzles from your mistakes
 Tests and linting:
 
 ```bash
-uv run pytest             # 295 tests; integration tests need `docker compose up -d`
+uv run pytest             # 300 tests; integration tests need `docker compose up -d`
 uv run ruff check .
 ```
 
@@ -63,7 +63,7 @@ uv run ruff check .
 | `POST /users` | Create a user |
 | `GET /users/{id}` | User and linked accounts |
 | `POST /users/{id}/accounts` | Link a Lichess or Chess.com account |
-| `POST /accounts/{id}/import` | Queue an import (and, by default, analysis). Returns `202 {job_id}` |
+| `POST /accounts/{id}/import` | Queue an import (and, by default, analysis): the most recent `max_games` (default 50, up to 500), or `"max_games": null` for the player's whole history. Returns `202 {job_id}` |
 | `POST /accounts/{id}/analyze` | Queue (re-)analysis of stored games, optionally at a new depth |
 | `GET /jobs/{id}` | Status, progress, result, and child jobs |
 | `GET /users/{id}/sync` | Automatic sync interval, and an import of your games being analyzed right now (for the app to follow) |
@@ -195,6 +195,18 @@ taking the same job. The status endpoint reads the same row.
 
 Jobs are resumable: analysis commits per game and skips games already done, so
 a crashed job (detected by a stale heartbeat) is simply re-queued.
+
+### Importing a whole history
+
+"All games" on the Import page (`max_games: null`) reads every game the player
+has. On Chess.com that is one request per monthly archive; on Lichess, the
+export endpoint without its `max` limit. An import that long reports progress
+every 50 games (`ingestion/service.PROGRESS_EVERY`). Each report commits the
+games stored so far and refreshes the job's heartbeat, so the import is not
+mistaken for a crashed job, and a retry skips what was already stored. The
+analysis it queues is the slow part, about a minute per game. It runs newest
+first, so recent games become available first, and it resumes after a
+restart.
 
 ### Automatic sync: the worker imports new games on a timer
 

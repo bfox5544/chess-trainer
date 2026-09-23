@@ -2,7 +2,8 @@
 
 Games are grouped into monthly archives. We list the archives, then walk them
 newest-first and stop as soon as enough games are collected, so a player with
-years of history costs only a couple of requests.
+years of history costs only a couple of requests. With no limit (`max_games`
+None) every archive is read: one request per month the player played.
 """
 
 from collections.abc import Iterator
@@ -41,14 +42,15 @@ class ChessComSource:
         self._base_url = base_url.rstrip("/")
 
     def fetch_games(self, username: str, filters: FetchFilters) -> Iterator[RawGame]:
-        remaining = filters.max_games
+        remaining = filters.max_games  # None: no limit
         for archive_url in self._archives_newest_first(username, filters):
-            if remaining <= 0:
+            if remaining is not None and remaining <= 0:
                 return  # checked before the request so no archive is fetched needlessly
             wanted = [g for g in self._games_newest_first(archive_url) if is_wanted(g, filters)]
             for game in wanted[:remaining]:
                 yield self._to_raw(game)
-            remaining -= len(wanted)
+            if remaining is not None:
+                remaining -= len(wanted)
 
     def _archives_newest_first(self, username: str, filters: FetchFilters) -> list[str]:
         url = f"{self._base_url}/pub/player/{username.lower()}/games/archives"

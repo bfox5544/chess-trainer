@@ -47,12 +47,13 @@ class LichessSource:
     @staticmethod
     def _params(filters: FetchFilters) -> dict[str, str]:
         params = {
-            "max": str(filters.max_games),
             "perfType": perf_type_param(filters.time_classes),
             "pgnInJson": "true",
             "clocks": "true",
             "opening": "true",
         }
+        if filters.max_games is not None:  # without it, Lichess streams every game
+            params["max"] = str(filters.max_games)
         if filters.since is not None:
             params["since"] = str(int(filters.since.timestamp() * 1000))
         return params

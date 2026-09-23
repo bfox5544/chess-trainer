@@ -76,9 +76,10 @@ def highlight_config_from(settings: Settings) -> HighlightConfig:
 def filters_from(params: dict[str, object]) -> FetchFilters:
     time_classes = params.get("time_classes")
     since = params.get("since")
+    max_games = params.get("max_games", 50)  # null: the player's whole history
     return FetchFilters(
         time_classes=frozenset(TimeClass(tc) for tc in time_classes) if time_classes else None,  # type: ignore[union-attr]
-        max_games=int(params.get("max_games", 50)),  # type: ignore[call-overload]
+        max_games=None if max_games is None else int(max_games),  # type: ignore[call-overload]
         since=datetime.fromisoformat(since) if isinstance(since, str) else None,
     )
 
@@ -87,7 +88,14 @@ def run_import(session: Session, job: Job, context: JobContext) -> dict[str, obj
     """Import an account's games, then queue their analysis as a child job."""
     account = session.get_one(ChessAccount, job.params["account_id"])
     source = context.build_source(account.platform)
-    result = import_games(session, account, source, filters_from(job.params))
+    result = import_games(
+        session,
+        account,
+        source,
+        filters_from(job.params),
+        # Commits the games stored so far, too: a retried import skips them.
+        on_progress=lambda fetched: queue.report_progress(session, job, fetched),
+    )
     session.commit()
     summary = result.as_dict()
     # An automatic sync that found nothing new has nothing to analyze.

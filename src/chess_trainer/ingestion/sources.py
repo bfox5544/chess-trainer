@@ -20,7 +20,7 @@ class RawGame:
 @dataclass(frozen=True)
 class FetchFilters:
     time_classes: frozenset[TimeClass] | None = None  # None = all
-    max_games: int = 50
+    max_games: int | None = 50  # None: every game the player has
     since: datetime | None = None
 
     def wants(self, time_class: TimeClass) -> bool:

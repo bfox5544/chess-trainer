@@ -48,6 +48,13 @@ def test_lichess_streams_games(http: RetryingClient, load_pgn: Callable[[str], s
 
 
 @respx.mock
+def test_lichess_without_a_limit_asks_for_every_game(http: RetryingClient) -> None:
+    route = respx.get(LICHESS_URL).respond(text="")
+    assert list(LichessSource(http).fetch_games("BobLearner", FetchFilters(max_games=None))) == []
+    assert "max" not in route.calls.last.request.url.params
+
+
+@respx.mock
 def test_lichess_sends_time_class_and_since_filters(http: RetryingClient) -> None:
     route = respx.get(LICHESS_URL).respond(text="")
     since = datetime(2024, 1, 1, tzinfo=UTC)
@@ -105,6 +112,16 @@ def test_chesscom_stops_fetching_once_max_is_reached(
     games = list(ChessComSource(http).fetch_games("BobLearner", FetchFilters(max_games=1)))
     assert len(games) == 1
     assert not routes["jan"].called  # older archive never requested
+
+
+@respx.mock
+def test_chesscom_without_a_limit_reads_every_archive(
+    http: RetryingClient, load_pgn: Callable[[str], str]
+) -> None:
+    routes = mock_archives(load_pgn)
+    games = list(ChessComSource(http).fetch_games("BobLearner", FetchFilters(max_games=None)))
+    assert [g.platform_game_id for g in games] == ["uuid-1234567890", "uuid-555"]
+    assert routes["feb"].called and routes["jan"].called
 
 
 @respx.mock

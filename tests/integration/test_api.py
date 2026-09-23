@@ -91,6 +91,12 @@ def test_import_is_accepted_as_a_queued_job(client: TestClient, account_id: int)
     assert job["children"] == []
 
 
+def test_an_import_can_ask_for_every_game(client: TestClient, account_id: int) -> None:
+    response = client.post(f"/accounts/{account_id}/import", json={"max_games": None})
+    job = client.get(f"/jobs/{response.json()['job_id']}").json()
+    assert job["params"]["max_games"] is None
+
+
 def test_job_status_shows_the_import_and_its_analysis(client: TestClient, analyzed: int) -> None:
     job = client.get(f"/jobs/{analyzed}").json()
     assert job["status"] == "succeeded"

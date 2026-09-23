@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from chess_trainer.accounts.service import AccountAlreadyLinked, create_user, link_account
 from chess_trainer.db.enums import Color, Platform
 from chess_trainer.db.models import AccountGame, ChessAccount, Game
+from chess_trainer.ingestion import service
 from chess_trainer.ingestion.service import import_games
 from chess_trainer.ingestion.sources import FetchFilters, RawGame
 from tests.fakes import StubSource
@@ -36,6 +37,15 @@ def test_import_stores_games_and_reports_skips(
     link = session.scalars(select(AccountGame)).one()
     assert (link.account_id, link.game_id, link.color) == (bob.id, game.id, Color.BLACK)
     assert bob.last_synced_at is not None
+
+
+def test_long_imports_report_progress(
+    session: Session, bob: ChessAccount, source: StubSource, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "PROGRESS_EVERY", 2)
+    reported: list[int] = []
+    import_games(session, bob, source, FetchFilters(max_games=None), on_progress=reported.append)
+    assert reported == [2]  # 3 games fetched: one report, after the second
 
 
 def test_reimport_skips_games_already_stored(

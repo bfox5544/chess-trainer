@@ -56,7 +56,9 @@ class ImportRequest(BaseModel):
     time_classes: list[TimeClass] | None = Field(
         default=None, description="Only import these time classes. Omit for all."
     )
-    max_games: int = Field(default=50, ge=1, le=500)
+    max_games: int | None = Field(
+        default=50, ge=1, le=500, description="Most recent games to import; null for all of them."
+    )
     since: datetime | None = Field(default=None, description="Only games played after this.")
     analyze: bool = Field(default=True, description="Queue analysis once the import finishes.")
     depth: int | None = Field(default=None, ge=1, le=40, description="Defaults to ANALYSIS_DEPTH.")

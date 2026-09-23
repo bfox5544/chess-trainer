@@ -161,7 +161,13 @@ function describe(state) {
   const { job, analysis, stuck } = state;
   if (job.status === "failed") return { kind: "error", title: "Import failed", text: failureText(job.error, "import") };
   if (job.status !== "succeeded") {
-    return { kind: "busy", title: "Fetching your games…", text: stuck ? null : "This usually takes a few seconds." };
+    // A long import (a whole history) reports how many games it has fetched.
+    const fetchedSoFar = job.progress_done ? ` ${job.progress_done.toLocaleString()} so far.` : "";
+    return {
+      kind: "busy",
+      title: "Fetching your games…",
+      text: stuck ? null : fetchedSoFar.trim() || "This usually takes a few seconds.",
+    };
   }
   const result = job.result || {};
   const fetched = `${plural(result.stored ?? 0, "new game")} imported`;

@@ -1,6 +1,7 @@
 """Fetch -> normalize -> de-duplicate -> store."""
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from chess_trainer.ingestion.normalize import NormalizedGame, SkipReason, normal
 from chess_trainer.ingestion.sources import FetchFilters, GameSource
 
 NOT_A_PARTICIPANT = "not_a_participant"
+PROGRESS_EVERY = 50  # games fetched between progress reports
 
 
 @dataclass
@@ -28,12 +30,22 @@ class ImportResult:
 
 
 def import_games(
-    session: Session, account: ChessAccount, source: GameSource, filters: FetchFilters
+    session: Session,
+    account: ChessAccount,
+    source: GameSource,
+    filters: FetchFilters,
+    on_progress: Callable[[int], None] | None = None,
 ) -> ImportResult:
-    """Import an account's recent games. Safe to re-run: duplicates are skipped."""
+    """Import an account's recent games. Safe to re-run: duplicates are skipped.
+
+    `on_progress(fetched)` is called every `PROGRESS_EVERY` games, so a long
+    import (a whole history) can show progress and keep its job alive.
+    """
     result = ImportResult()
     for raw in source.fetch_games(account.username, filters):
         result.fetched += 1
+        if on_progress is not None and result.fetched % PROGRESS_EVERY == 0:
+            on_progress(result.fetched)
         game = normalize(raw)
         if isinstance(game, SkipReason):
             result.skipped[game.value] += 1
