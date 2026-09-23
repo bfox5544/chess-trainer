@@ -543,7 +543,14 @@ button.game-row { width: calc(100% + 16px); border: 0; background: none; font: i
 .pip.done { background: var(--win); }
 .solution-line { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .line-move.opponent { color: var(--text-3); font-weight: 500; }
+button.line-move { padding: 1px 5px; margin: -1px -5px; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; color: inherit; cursor: pointer; }
+button.line-move.opponent { color: var(--text-3); }
+button.line-move:hover { background: var(--surface-3); }
+button.line-move.current { background: var(--accent-soft); color: var(--text); }
+.trainer-review { padding-left: 0; justify-content: center; }
 .puzzle-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.puzzle-actions .btn, .trainer-review .btn { min-height: 44px; border-radius: var(--radius); }
+.trainer-review .btn-icon { width: 44px; }
 .result-card { padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 8px var(--space-4); margin: var(--space-3) 0 0; }
 .facts dt { color: var(--text-2); }

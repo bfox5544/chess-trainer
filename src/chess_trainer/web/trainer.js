@@ -1,6 +1,8 @@
 // The puzzle trainer: board, move checking, hints, solution playback. Shared by
 // puzzles from your own games and puzzles from the Lichess database; each page
-// supplies a `spec` describing the puzzle and what to show around it.
+// supplies a `spec` describing the puzzle and what to show around it. Once a
+// puzzle is finished, its moves can be stepped through with the arrow keys,
+// the buttons under the board, or by clicking a move of the line.
 //
 // spec = {
 //   historyKey, userId,
@@ -50,6 +52,21 @@ export function mountTrainer(container, spec) {
   const board = new Board({ orientation: spec.userColor, interactive: true, onSquare: (square) => onSquare(square) });
 
   let chess, step, selected, targets, wrongTries, hints, finished, revealed, timers, lastMove, waiting;
+  // Every position of this run, for stepping through once finished:
+  // [{fen, lastMove, san, by: "start"|"setup"|"user"|"opponent"}], and the one shown.
+  let positions, viewing;
+  const review = h(
+    "div",
+    { class: "controls trainer-review", hidden: true },
+    button("", { icon: "first", "aria-label": "Start position", title: "Start (Home)", onclick: () => view(0) }),
+    button("", { icon: "prev", "aria-label": "Previous move", title: "Previous (←)", onclick: () => view(viewing - 1) }),
+    button("", { icon: "next", "aria-label": "Next move", title: "Next (→)", onclick: () => view(viewing + 1) }),
+    button("", { icon: "last", "aria-label": "Final position", title: "End (End)", onclick: () => view(positions.length - 1) }),
+  );
+  const remember = (by, san) => {
+    positions.push({ fen: chess.fen(), lastMove, san, by });
+    viewing = positions.length - 1;
+  };
   // Once finished, the board can be lent out to play the position on.
   const playOn = createPlayOn({
     board,
@@ -59,7 +76,11 @@ export function mountTrainer(container, spec) {
       draw();
     },
   });
-  const setPlaying = (playing) => [feedback, actions, result].forEach((part) => (part.hidden = playing));
+  const setPlaying = (playing) => {
+    [feedback, actions, result].forEach((part) => (part.hidden = playing));
+    review.hidden = playing || !finished;
+    if (!playing && finished) view(positions.length - 1);
+  };
   const keepPlaying = () => {
     setPlaying(true);
     playOn.start(chess.fen(), spec.userColor);
@@ -101,8 +122,29 @@ export function mountTrainer(container, spec) {
     clear(pips);
     append(pips, Array.from({ length: userSteps }, (_, i) => h("span", { class: `pip${i < found ? " done" : ""}` })));
     clear(lineBox);
-    if (step) append(lineBox, spec.solution.slice(0, step).map((s) => h("span", { class: `line-move ${s.by}` }, s.san)));
+    if (finished) {
+      // The moves as played (a different mate counts too), each one a step to view.
+      positions.forEach((position, i) => {
+        if (position.by !== "user" && position.by !== "opponent") return;
+        const current = i === viewing ? " current" : "";
+        append(lineBox, h("button", { class: `line-move ${position.by}${current}`, type: "button", onclick: () => view(i) }, position.san));
+      });
+    } else if (step) {
+      append(lineBox, spec.solution.slice(0, step).map((s) => h("span", { class: `line-move ${s.by}` }, s.san)));
+    }
   };
+
+  /** Show the i-th position of a finished run (clamped). */
+  function view(i) {
+    if (!finished || !positions.length) return;
+    viewing = Math.max(0, Math.min(i, positions.length - 1));
+    const shown = positions[viewing];
+    const position = new Chess(shown.fen);
+    board.setArrows([]);
+    board.setPosition(shown.fen);
+    board.setMarks({ lastMove: shown.lastMove, check: checkedKingSquare(position) });
+    renderProgress();
+  }
 
   const renderFacts = () => {
     const rows = [...spec.facts(finished), ["Your history", historyText(loadHistory(spec.userId)[spec.historyKey])]];
@@ -164,6 +206,9 @@ export function mountTrainer(container, spec) {
     chess = new Chess(spec.fen);
     [step, wrongTries, hints, finished, revealed] = [0, 0, 0, false, false];
     [selected, targets, lastMove] = [null, [], spec.lastMove ? squaresOf(spec.lastMove.uci) : []];
+    positions = [];
+    remember("start", null);
+    review.hidden = true;
     waiting = Boolean(spec.setup);
     board.setArrows([]);
     clear(result);
@@ -177,8 +222,9 @@ export function mountTrainer(container, spec) {
     timers.push(
       setTimeout(() => {
         const uci = spec.setup.uci;
-        chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
         lastMove = squaresOf(uci);
+        remember("setup", move.san);
         draw();
         yourTurn();
       }, SETUP_DELAY_MS),
@@ -186,9 +232,11 @@ export function mountTrainer(container, spec) {
   }
 
   const play = (uci) => {
-    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    const by = spec.solution[step].by;
     step += 1;
     [selected, targets, lastMove] = [null, [], squaresOf(uci)];
+    remember(by, move.san);
     board.setArrows([]);
     renderProgress();
     draw();
@@ -199,6 +247,8 @@ export function mountTrainer(container, spec) {
     const clean = !revealed && wrongTries === 0 && hints === 0;
     recordAttempt(spec.userId, spec.historyKey, { solved: !revealed, firstTry: clean });
     say(kind, title, text);
+    review.hidden = false;
+    renderProgress(); // the line becomes clickable
     clear(result).append(spec.result());
     const thisRun = run;
     Promise.resolve(report({ solved: !revealed, firstTry: clean }))
@@ -248,10 +298,11 @@ export function mountTrainer(container, spec) {
     }
     // A different move that delivers checkmate is just as good.
     const trial = new Chess(chess.fen());
-    trial.move({ from, to, promotion: promotion || undefined });
+    const mate = trial.move({ from, to, promotion: promotion || undefined });
     if (trial.isCheckmate()) {
       chess = trial;
       [selected, targets, lastMove] = [null, [], [from, to]];
+      remember("user", mate.san);
       draw();
       finish("success", "Checkmate", "Not the expected line, but mate is mate.");
       return;
@@ -305,8 +356,21 @@ export function mountTrainer(container, spec) {
     revealNext();
   }
 
+  const reviewKeys = {
+    ArrowLeft: () => view(viewing - 1),
+    ArrowRight: () => view(viewing + 1),
+    Home: () => view(0),
+    End: () => view(positions.length - 1),
+  };
   const onKey = (event) => {
-    if (event.target.matches("input, select, textarea, button, a")) return;
+    if (event.target.matches("input, select, textarea") || event.metaKey || event.ctrlKey) return;
+    // Stepping through works with focus on a button too (say, the arrow just clicked).
+    if (finished && !review.hidden && reviewKeys[event.key]) {
+      event.preventDefault();
+      reviewKeys[event.key]();
+      return;
+    }
+    if (event.target.matches("button, a")) return;
     if (finished && hasNext && (event.key === "Enter" || event.key === "n")) goNext();
   };
   document.addEventListener("keydown", onKey);
@@ -317,7 +381,12 @@ export function mountTrainer(container, spec) {
     h(
       "div",
       { class: "trainer" },
-      h("div", { class: "trainer-board" }, board.element),
+      h(
+        "div",
+        { class: "trainer-board" },
+        board.element,
+        review,
+      ),
       h(
         "div",
         { class: "trainer-side" },
