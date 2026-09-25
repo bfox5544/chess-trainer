@@ -5,7 +5,7 @@ import { Board, checkedKingSquare, createEvalBar } from "../board.js";
 import { createEvalGraph } from "../charts.js";
 import { append, clear, formatClock, formatDate, formatEval, h, titleCase } from "../dom.js";
 import { createKeyMoments } from "../moments.js";
-import { HIGHLIGHTS, MOVE_KINDS, button, chip, emptyState, kindBadge, moveKind, panel, reasonList } from "../ui.js";
+import { HIGHLIGHTS, MOVE_KINDS, button, chip, emptyState, moveKind, reasonList, tabs } from "../ui.js";
 import { Chess } from "../vendor/chess.js";
 
 const ERRORS = ["inaccuracy", "mistake", "blunder"];
@@ -31,6 +31,51 @@ export function lineToSan(fen, ucis, limit = 6) {
     }
   }
   return sans;
+}
+
+/**
+ * An engine line as a small move table, laid out like the Moves tab: one row
+ * per move number, White's move then Black's. The first move (the one that
+ * should have been played) is marked ★ in the best-move colour; a line that
+ * starts with Black's move leaves White's cell as "…".
+ */
+function lineTable(fen, sans) {
+  const [, turn, , , , fullmove] = fen.split(" ");
+  const cells = turn === "b" ? [null, ...sans] : [...sans];
+  const first = Number(fullmove) || 1;
+  const cell = (san, index) => {
+    if (san === null) return h("span", { class: "line-cell muted" }, "…");
+    const isFirst = index === (turn === "b" ? 1 : 0);
+    return h(
+      "span",
+      { class: `line-cell${isFirst ? " first cls-best" : ""}` },
+      san,
+      isFirst ? h("span", { class: "move-mark", title: MOVE_KINDS.best.label }, MOVE_KINDS.best.symbol) : null,
+    );
+  };
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 2) {
+    rows.push(
+      h(
+        "div",
+        { class: "line-row" },
+        h("span", { class: "move-number" }, `${first + i / 2}.`),
+        cell(cells[i], i),
+        i + 1 < cells.length ? cell(cells[i + 1], i + 1) : h("span"),
+      ),
+    );
+  }
+  return h("div", { class: "line-table" }, rows);
+}
+
+/** The page title from the user's side: "You won with White". */
+function gameTitle(game, userColor) {
+  if (!userColor) return `${game.white_username} vs ${game.black_username}`;
+  const side = titleCase(userColor);
+  if (game.result === "1/2-1/2") return `A draw with ${side}`;
+  const whiteWon = game.result === "1-0";
+  if (game.result !== "1-0" && game.result !== "0-1") return `You played ${side}`;
+  return (whiteWon === (userColor === "white") ? "You won with " : "You lost with ") + side;
 }
 
 /** One or two plain sentences on what the move did. */
@@ -60,12 +105,43 @@ function explain(move, mine) {
 export async function renderGame(container, context, gameId, startPly) {
   const report = await api.gameAnalysis(gameId);
   const { game, moves } = report;
-  const meta = [formatDate(game.played_at), titleCase(game.time_class), game.opening_name, game.eco].filter(Boolean).join(" · ");
+  const mine = context.user.accounts.map((a) => a.username);
+  const userColor = mine.includes(game.black_username.toLowerCase())
+    ? "black"
+    : mine.includes(game.white_username.toLowerCase())
+      ? "white"
+      : null;
+  const opening = game.opening_name ? `${game.opening_name}${game.eco ? ` (${game.eco})` : ""}` : null;
+  const players = `${game.white_username}${game.white_rating ? ` (${game.white_rating})` : ""} vs ${game.black_username}${game.black_rating ? ` (${game.black_rating})` : ""}`;
+  const meta = [titleCase(game.time_class), formatDate(game.played_at), opening, players, game.result].filter(Boolean).join(" · ");
+  const opponentColor = userColor === "white" ? "black" : "white";
+  const accuracy = (label, stats, quiet) =>
+    stats?.accuracy !== undefined && stats?.accuracy !== null
+      ? h("div", { class: `headline-stat${quiet ? " quiet" : ""}` }, h("span", {}, label), h("strong", {}, String(stats.accuracy)))
+      : null;
 
   append(
     container,
-    h("a", { class: "back", href: "#/games" }, "← All games"),
-    h("header", { class: "page-header" }, h("div", {}, h("h1", {}, `${game.white_username} vs ${game.black_username}`), h("p", { class: "muted" }, `${game.result} · ${meta}`))),
+    h(
+      "header",
+      { class: "game-header" },
+      h(
+        "div",
+        {},
+        h("a", { class: "back", href: "#/games" }, "← All games"),
+        h("h1", { class: "display" }, gameTitle(game, userColor)),
+        h("p", { class: "muted" }, meta),
+      ),
+      moves.length
+        ? h(
+            "div",
+            { class: "headline-stats" },
+            userColor
+              ? [accuracy("Your accuracy", report[userColor], false), accuracy("Opponent", report[opponentColor], true)]
+              : [accuracy("White accuracy", report.white, false), accuracy("Black accuracy", report.black, false)],
+          )
+        : null,
+    ),
   );
   if (!moves.length) {
     append(
@@ -80,24 +156,16 @@ export async function renderGame(container, context, gameId, startPly) {
     return;
   }
 
-  const mine = context.user.accounts.map((a) => a.username);
-  const userColor = mine.includes(game.black_username.toLowerCase())
-    ? "black"
-    : mine.includes(game.white_username.toLowerCase())
-      ? "white"
-      : null;
-
   const board = new Board({ orientation: userColor || "white" });
   const evalBar = createEvalBar();
   const coach = h("div", { class: "coach", "aria-live": "polite" });
   const moveCells = [];
-  const players = { white: playerStrip("white", game), black: playerStrip("black", game) };
+  const strips = { white: playerStrip("white", game), black: playerStrip("black", game) };
   const topSlot = h("div");
   const bottomSlot = h("div");
   let current = -1; // -1 = start position; i = position after moves[i]
   let showingBest = false;
 
-  const coachPanel = panel(null, coach);
   // The game's turning points; clicking one shows that move.
   const keyMoments = report.key_moments.length
     ? createKeyMoments({ moments: report.key_moments, moves, onSelect: (ply) => show(ply) })
@@ -121,14 +189,14 @@ export async function renderGame(container, context, gameId, startPly) {
   const placePlayers = () => {
     const bottom = board.orientation;
     const top = bottom === "white" ? "black" : "white";
-    clear(topSlot).append(players[top].element);
-    clear(bottomSlot).append(players[bottom].element);
+    clear(topSlot).append(strips[top].element);
+    clear(bottomSlot).append(strips[bottom].element);
   };
 
   const updateClocks = () => {
     for (const color of ["white", "black"]) {
       const last = moves.slice(0, current + 1).reverse().find((m) => m.color === color);
-      players[color].setClock(last ? last.clock_remaining_s : null);
+      strips[color].setClock(last ? last.clock_remaining_s : null);
     }
   };
 
@@ -183,34 +251,56 @@ export async function renderGame(container, context, gameId, startPly) {
     }
     const kind = moveKind(move);
     const canCompare = ERRORS.includes(kind) && move.best_move_uci && !move.is_best;
+    const before = Math.round(move.win_pct_before);
+    const after = Math.round(move.win_pct_after);
+    const whose = move.color === userColor ? "Your" : `${titleCase(move.color)}'s`;
+    const best = canCompare ? lineToSan(move.fen_before, move.best_line?.length ? move.best_line : [move.best_move_uci]) : [];
     append(
       coach,
       h(
         "div",
         { class: "coach-head" },
-        kindBadge(kind),
-        h("strong", { class: `cls-${kind}` }, `${move.move_number}${move.color === "white" ? "." : "..."} ${move.san}`),
-        h("span", { class: `coach-label cls-${kind}` }, MOVE_KINDS[kind].label),
-        h("span", { class: "coach-eval" }, formatEval(move.eval_after_cp, move.eval_after_mate)),
+        h("span", { class: `kind-pill cls-${kind}` }, `${MOVE_KINDS[kind].symbol} ${MOVE_KINDS[kind].label}`),
+        h("strong", { class: "coach-move" }, `${move.move_number}${move.color === "white" ? "." : "..."} ${move.san}`),
+        h(
+          "span",
+          { class: "coach-change", title: `${whose} winning chances before and after the move` },
+          `${before}% → `,
+          h("strong", { class: after < before - 1 ? `cls-${kind}` : "" }, `${after}%`),
+        ),
       ),
-      h("p", {}, explain(move, move.color === userColor)),
+      h("p", { class: "coach-text" }, explain(move, move.color === userColor)),
       reasonList(move.explanation, kind),
       canCompare
         ? h(
             "div",
             { class: "coach-best" },
-            h("div", {}, "Better was ", h("strong", { class: "cls-best" }, move.best_move_san), bestLineText(move)),
-            button(showingBest ? "Back to the game" : "Show on board", {
+            h(
+              "div",
+              { class: "coach-best-head" },
+              h("span", { class: "coach-best-label" }, best.length > 1 ? "Best line" : "Best move"),
+              h("span", { class: "muted small" }, `keeps ${whose.toLowerCase() === "your" ? "your" : whose} chances at ${before}%`),
+            ),
+            lineTable(move.fen_before, best),
+          )
+        : null,
+      h(
+        "div",
+        { class: "coach-meta" },
+        canCompare
+          ? button(showingBest ? "Back to the game" : "Show on board", {
               icon: showingBest ? "retry" : "eye",
               onclick: () => {
                 showingBest = !showingBest;
                 draw();
                 renderCoach();
               },
-            }),
-          )
-        : null,
-      h("div", { class: "coach-meta" }, chip(titleCase(move.phase)), move.clock_remaining_s !== null ? chip(`${formatClock(move.clock_remaining_s)} left`) : null),
+            })
+          : null,
+        chip(formatEval(move.eval_after_cp, move.eval_after_mate)),
+        chip(titleCase(move.phase)),
+        move.clock_remaining_s !== null ? chip(`${formatClock(move.clock_remaining_s)} left`) : null,
+      ),
     );
   }
 
@@ -264,20 +354,33 @@ export async function renderGame(container, context, gameId, startPly) {
           button("", { icon: "flip", "aria-label": "Flip board", title: "Flip board (F)", onclick: flip }),
           button(userColor ? "Next mistake of mine" : "Next mistake", { icon: "skip", variant: "primary", onclick: () => nextError(1) }),
         ),
+        h(
+          "div",
+          { class: "graph-block" },
+          graph.element,
+          h("p", { class: "muted small" }, "Light area is White's share. Dots mark mistakes, blunders, and great and brilliant moves. Click to jump."),
+        ),
       ),
       h(
         "div",
         { class: "analysis-side" },
-        h(
-          "div",
-          { class: "summary" },
-          sideSummary(game.white_username, "white", report.white, userColor),
-          sideSummary(game.black_username, "black", report.black, userColor),
+        h("div", { class: "coach-card" }, coach),
+        tabs(
+          [
+            { label: "Moves", content: moveList(moves, moveCells, show) },
+            keyMoments ? { label: `Key moments · ${report.key_moments.length}`, content: keyMoments.element } : null,
+            {
+              label: "Summary",
+              content: h(
+                "div",
+                { class: "summary" },
+                sideSummary(game.white_username, "white", report.white, userColor),
+                sideSummary(game.black_username, "black", report.black, userColor),
+              ),
+            },
+          ].filter(Boolean),
+          { label: "Game details" },
         ),
-        keyMoments ? panel("Key moments", keyMoments.element) : null,
-        coachPanel,
-        panel("Winning chances", graph.element, h("p", { class: "muted small" }, "Light area is White's share. Dots mark mistakes, blunders, and great and brilliant moves. Click to jump.")),
-        panel("Moves", moveList(moves, moveCells, show)),
       ),
     ),
   );
@@ -288,11 +391,6 @@ export async function renderGame(container, context, gameId, startPly) {
 
 export function arrowOf(uci) {
   return { from: uci.slice(0, 2), to: uci.slice(2, 4) };
-}
-
-function bestLineText(move) {
-  const sans = lineToSan(move.fen_before, move.best_line || []);
-  return sans.length > 1 ? h("span", { class: "muted" }, ` (line: ${sans.join(" ")})`) : null;
 }
 
 function playerStrip(color, game) {

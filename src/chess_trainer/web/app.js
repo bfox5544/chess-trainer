@@ -22,7 +22,7 @@ import { renderStats } from "./views/stats.js";
 const USER_KEY = "chessTrainer.userId";
 const NAV = [
   { route: "", label: "Home", icon: "home" },
-  { route: "games", label: "Analysis", icon: "games" },
+  { route: "games", label: "Games", icon: "games" },
   { route: "puzzles", label: "Puzzles", icon: "puzzle" },
   { route: "stats", label: "Stats", icon: "stats" },
 ];
@@ -91,13 +91,13 @@ function navLink({ route: name, label, icon: iconName }, section) {
 }
 
 /** Turns move sounds on or off; styled like a nav link so it sits in both menus. */
-function soundToggle({ compact = false } = {}) {
+function soundToggle() {
   const label = h("span");
   const glyph = h("span", { class: "nav-icon" });
   const toggle = h("button", { class: "nav-link sound-toggle", type: "button", onclick: () => sound.toggle() }, glyph, label);
   const show = (on) => {
     clear(glyph).append(icon(on ? "sound" : "muted"));
-    clear(label).append(compact ? "Sound" : on ? "Sound on" : "Sound off");
+    clear(label).append("Sound"); // the icon shows on or off
     toggle.setAttribute("aria-pressed", String(on));
     toggle.title = on ? "Move sounds are on; click to mute" : "Move sounds are off; click to turn them on";
   };
@@ -114,41 +114,33 @@ function renderNav() {
   clear(sidebar);
   clear(tabbar);
   if (!context.user) return;
+  // A narrow rail: icons with short labels, so the board pages get the width.
+  const name = context.user.display_name;
   append(
     sidebar,
-    h("a", { class: "brand", href: "#/" }, h("img", { src: "pieces/wN.svg", alt: "", width: 30, height: 30 }), "Chess Trainer"),
-    h("nav", { class: "nav" }, NAV.map((item) => navLink(item, section))),
-    button("Import games", { variant: "primary", icon: "import", href: "#/import", class: "btn btn-primary sidebar-cta" }),
-    soundToggle(),
+    h("a", { class: "brand", href: "#/", "aria-label": "Chess Trainer home", title: "Chess Trainer" }, h("img", { src: "pieces/wN.svg", alt: "", width: 28, height: 28 })),
+    h("nav", { class: "nav" }, NAV.map((item) => navLink(item, section)), navLink({ route: "import", label: "Import", icon: "import" }, section)),
     h(
       "div",
-      { class: "sidebar-user" },
-      h("span", { class: "avatar", "aria-hidden": "true" }, context.user.display_name.slice(0, 1).toUpperCase()),
+      { class: "rail-foot" },
+      soundToggle(),
       h(
-        "div",
-        {},
-        h("div", { class: "sidebar-user-name" }, context.user.display_name),
-        h(
-          "button",
-          {
-            class: "link",
-            type: "button",
-            onclick: async () => {
-              await context.setUser(null);
-              context.navigate("#/");
-            },
+        "button",
+        {
+          class: "nav-link rail-user",
+          type: "button",
+          title: `Signed in as ${name}. Click to switch profile.`,
+          onclick: async () => {
+            await context.setUser(null);
+            context.navigate("#/");
           },
-          "Switch profile",
-        ),
+        },
+        h("span", { class: "avatar", "aria-hidden": "true" }, name.slice(0, 1).toUpperCase()),
+        h("span", {}, "Switch"),
       ),
     ),
   );
-  append(
-    tabbar,
-    NAV.map((item) => navLink(item, section)),
-    navLink({ route: "import", label: "Import", icon: "import" }, section),
-    soundToggle({ compact: true }), // the icon shows on or off
-  );
+  append(tabbar, NAV.map((item) => navLink(item, section)), navLink({ route: "import", label: "Import", icon: "import" }, section), soundToggle());
 }
 
 async function route() {

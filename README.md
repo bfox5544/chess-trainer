@@ -93,12 +93,13 @@ Interactive docs are served at `/docs`.
 ## Frontend
 
 A single-page app in `src/chess_trainer/web/`, served by the API at `/app`
-(same origin, so no CORS setup).
+(same origin, so no CORS setup). Navigation is a narrow icon rail (a tab bar on
+phones), so the board pages get the width.
 
 | Page | What it does |
 |---|---|
 | Home | Accuracy and error rate, what to work on, recent games, next puzzle |
-| Analysis | Game list; each game opens on a board with an eval bar, a winning-chances graph, classified moves (great `!`, brilliant `!!`, and `□` for a forced move, the only legal one), and the reasons each move was good or bad. "Key moments" lists the game's turning points with a line on each; click one to jump to it. "Great and brilliant moves" lists every one you have played, each opening the game at that move |
+| Games | Game list; each game opens with its result and both accuracies up top, the board with an eval bar and a winning-chances graph under it, and a coach card for the current move: its class (great `!`, brilliant `!!`, and `□` for a forced move, the only legal one), winning chances before and after, the reasons it was good or bad, and the best line. Tabs below hold the move list, "Key moments" (the game's turning points with a line on each; click one to jump to it) and a per-side summary. "Great and brilliant moves" lists every one you have played, each opening the game at that move |
 | Puzzles | Three sources: puzzles from your own mistakes (opening on the unsolved ones, with solved ones a click away); "For you", Lichess puzzles picked from your puzzle rating, the tactics you miss or allow in your games and the openings you play, with the reasons listed; and the Lichess database browsed by difficulty and theme. Solve by clicking or dragging; finished Lichess puzzles move your puzzle rating. After any puzzle, step back through its moves (← → Home End, the buttons under the board, or click a move), and "Keep playing" carries on against the engine with each of your moves scored as in game analysis |
 | Stats | Move quality, accuracy by game, and errors by phase, clock, and opening. Click an opening to see its line on a board and go through your games in it, stopping at each of your errors to show the move you should have played. "Mistakes you repeat" lists positions you went wrong in more than once; each opens on a board with your moves and the better one, its best continuation, and "Play on from here" to continue against the engine with your moves scored |
 | Import | Link accounts and import; progress shows as a banner on every page. After the first import, new games are imported and analyzed automatically every 15 minutes |

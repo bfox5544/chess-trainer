@@ -14,7 +14,7 @@
 //   firstTryText,             // shown when solved cleanly
 //   wrongMoveText(uci, step), // optional: {title, text} for a specific wrong move
 //   result(),                 // node shown once finished
-//   facts(finished),          // [[label, value], ...] for the "About" panel
+//   facts(finished),          // [[label, value], ...] for "About this puzzle"
 //   finishedLinks(),          // extra buttons once finished
 //   onAttempt({solved, firstTry}), // optional: called once per run when it ends
 //                             // (finished, or abandoned after a wrong move or
@@ -27,7 +27,7 @@ import { append, clear, formatDate, h, plural, titleCase } from "./dom.js";
 import { loadHistory, recordAttempt } from "./history.js";
 import { createPlayOn } from "./playon.js";
 import { icon } from "./icons.js";
-import { button, notice, panel } from "./ui.js";
+import { button, notice } from "./ui.js";
 import { Chess } from "./vendor/chess.js";
 
 const REPLY_DELAY_MS = 450;
@@ -146,11 +146,16 @@ export function mountTrainer(container, spec) {
     renderProgress();
   }
 
+  let aboutOpen = true; // the reader's choice survives re-renders
   const renderFacts = () => {
     const rows = [...spec.facts(finished), ["Your history", historyText(loadHistory(spec.userId)[spec.historyKey])]];
-    clear(factsBox).append(
-      panel("About this puzzle", h("dl", { class: "facts" }, rows.map(([label, value]) => [h("dt", {}, label), h("dd", {}, value)]))),
+    const about = h(
+      "details",
+      { class: "about", open: aboutOpen, ontoggle: () => (aboutOpen = about.open) },
+      h("summary", {}, "About this puzzle"),
+      h("dl", { class: "facts" }, rows.map(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])),
     );
+    clear(factsBox).append(about);
   };
 
   const goNext = async () => {
@@ -191,8 +196,8 @@ export function mountTrainer(container, spec) {
     renderActions();
     const played = spec.setup?.san || spec.lastMove?.san;
     const opponent = spec.userColor === "white" ? "Black" : "White";
-    const find = userSteps > 1 ? `Find the best move. ${userSteps} moves to find in total.` : "Find the best move.";
-    say("info", `${titleCase(spec.userColor)} to move`, played ? `${opponent} just played ${played}. ${find}` : find);
+    const find = userSteps > 1 ? `${userSteps} moves to find in total.` : "One move to find.";
+    say("info", played ? `${opponent} just played ${played}` : "Find the best move", played ? `Find the best reply. ${find}` : find);
   };
 
   function reset() {
@@ -267,7 +272,10 @@ export function mountTrainer(container, spec) {
       else finish("success", "Solved on the first try", spec.firstTryText);
       return;
     }
-    if (!revealed) say("success", "Correct", "Keep going. What's next?");
+    if (!revealed) {
+      const left = spec.solution.slice(step).filter((s) => s.by === "user").length;
+      say("success", `Correct, ${spec.solution[step - 1].san}`, `Keep going: ${plural(left, "more move")} to find.`);
+    }
     timers.push(
       setTimeout(() => {
         play(spec.solution[step].uci); // the opponent's reply
@@ -377,7 +385,18 @@ export function mountTrainer(container, spec) {
 
   append(
     container,
-    h("a", { class: "back", href: spec.back.href }, spec.back.label),
+    h(
+      "div",
+      { class: "trainer-top" },
+      h("a", { class: "back", href: spec.back.href }, spec.back.label),
+      h(
+        "div",
+        { class: "trainer-nav" },
+        h("span", { class: "muted small" }, spec.title),
+        spec.prevHref ? button("", { icon: "prev", href: spec.prevHref, "aria-label": "Previous puzzle" }) : null,
+        hasNext ? button("", { icon: "next", onclick: goNext, "aria-label": "Next puzzle" }) : null,
+      ),
+    ),
     h(
       "div",
       { class: "trainer" },
@@ -385,22 +404,13 @@ export function mountTrainer(container, spec) {
         "div",
         { class: "trainer-board" },
         board.element,
+        h("p", { class: "board-caption muted" }, h("span", { class: `color-dot ${spec.userColor}` }), "You play ", h("strong", {}, titleCase(spec.userColor))),
         review,
       ),
       h(
         "div",
         { class: "trainer-side" },
-        h(
-          "div",
-          { class: "trainer-head" },
-          h("div", {}, h("h1", {}, spec.title), h("p", { class: "muted small" }, spec.subtitle)),
-          h(
-            "div",
-            { class: "trainer-nav" },
-            spec.prevHref ? button("", { icon: "prev", variant: "ghost", href: spec.prevHref, "aria-label": "Previous puzzle" }) : null,
-            hasNext ? button("", { icon: "next", variant: "ghost", onclick: goNext, "aria-label": "Next puzzle" }) : null,
-          ),
-        ),
+        h("div", { class: "trainer-head" }, h("p", { class: "eyebrow" }, spec.subtitle), h("h1", { class: "display" }, `${titleCase(spec.userColor)} to move`)),
         feedback,
         h("div", { class: "progress-line" }, pips, lineBox),
         actions,

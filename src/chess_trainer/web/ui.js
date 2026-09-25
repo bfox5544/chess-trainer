@@ -67,6 +67,23 @@ export function button(label, { variant = "", icon: iconName, href, ...attrs } =
     : h("button", { class: classes, type: "button", ...attrs }, content);
 }
 
+/**
+ * Tabs over panels of one page: tabs([{ label, content }]). Only the chosen
+ * panel is shown; the others stay in the DOM so their state is kept.
+ */
+export function tabs(items, { label = "Sections" } = {}) {
+  const buttons = [];
+  const panels = items.map(({ content }, i) => h("div", { class: "tab-panel", role: "tabpanel", hidden: i !== 0 }, content));
+  const select = (index) => {
+    buttons.forEach((tab, i) => tab.setAttribute("aria-selected", String(i === index)));
+    panels.forEach((tabPanel, i) => (tabPanel.hidden = i !== index));
+  };
+  items.forEach(({ label: text }, i) =>
+    buttons.push(h("button", { class: "tab", type: "button", role: "tab", "aria-selected": String(i === 0), onclick: () => select(i) }, text)),
+  );
+  return h("div", { class: "tabs" }, h("div", { class: "tab-list", role: "tablist", "aria-label": label }, buttons), panels);
+}
+
 export function panel(title, ...children) {
   return h("section", { class: "panel" }, title ? h("h2", { class: "panel-title" }, title) : null, children);
 }
