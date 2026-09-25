@@ -51,6 +51,19 @@ function query(params) {
   return text ? `?${text}` : "";
 }
 
+// The API caps one response at PAGE_SIZE rows; this follows offsets until a
+// short page so lists like a user's puzzles are never silently cut off.
+const PAGE_SIZE = 500;
+
+async function everyPage(pathFor) {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await request("GET", pathFor({ limit: PAGE_SIZE, offset }));
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
 export const api = {
   listUsers: () => request("GET", "/users"),
   createUser: (displayName) => request("POST", "/users", { display_name: displayName }),
@@ -67,8 +80,7 @@ export const api = {
   highlights: (userId, filters = {}) => request("GET", `/users/${userId}/highlights${query(filters)}`),
   repeatedMistakes: (userId, filters = {}) => request("GET", `/users/${userId}/repeated-mistakes${query(filters)}`),
   report: (userId, filters = {}) => request("GET", `/users/${userId}/report${query(filters)}`),
-  puzzles: (userId, filters = {}) =>
-    request("GET", `/users/${userId}/puzzles${query({ limit: 100, ...filters })}`),
+  puzzles: (userId, filters = {}) => everyPage((page) => `/users/${userId}/puzzles${query({ ...filters, ...page })}`),
   puzzle: (puzzleId) => request("GET", `/puzzles/${puzzleId}`),
   librarySummary: () => request("GET", "/library"),
   libraryImport: (limit) => request("POST", "/library/import", { limit }),

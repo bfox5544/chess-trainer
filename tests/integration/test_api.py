@@ -79,6 +79,11 @@ def test_invalid_input_is_rejected(client: TestClient, user_id: int, account_id:
     assert client.get(f"/users/{user_id}/puzzles?limit=1000").status_code == 422
 
 
+def test_puzzles_can_be_listed_past_the_first_hundred(client: TestClient, user_id: int) -> None:
+    assert client.get(f"/users/{user_id}/puzzles?limit=500").status_code == 200
+    assert client.get(f"/users/{user_id}/puzzles?limit=50&offset=100").status_code == 200
+
+
 def test_import_is_accepted_as_a_queued_job(client: TestClient, account_id: int) -> None:
     body = {"time_classes": ["blitz", "rapid"], "max_games": 25}
     response = client.post(f"/accounts/{account_id}/import", json=body)

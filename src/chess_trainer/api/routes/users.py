@@ -161,7 +161,7 @@ def puzzles(
     phase: Phase | None = None,
     severity: Classification | None = None,
     account_id: int | None = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    limit: Annotated[int, Query(ge=1, le=500)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[Puzzle]:
     """Puzzles built from the user's own mistakes, newest first."""

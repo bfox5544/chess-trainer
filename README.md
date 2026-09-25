@@ -51,7 +51,7 @@ curl localhost:8000/users/1/puzzles      # puzzles from your mistakes
 Tests and linting:
 
 ```bash
-uv run pytest             # 300 tests; integration tests need `docker compose up -d`
+uv run pytest             # 301 tests; integration tests need `docker compose up -d`
 uv run ruff check .
 ```
 
@@ -74,7 +74,7 @@ uv run ruff check .
 | `GET /users/{id}/highlights` | Your great and brilliant moves, newest game first (`kind`, `account_id`, `time_class`, `limit`, `offset`), with counts and the number of analyzed games not yet checked for them |
 | `GET /users/{id}/repeated-mistakes` | Positions where you went wrong in at least `min_games` (default 2) games, most repeated first, with the moves you played, the better move, its best continuation and the games (same filters, plus `family`) |
 | `GET /users/{id}/opening?family=` | One opening: its most common entry line in your games, and your analyzed games in it with the plies where you went wrong (same filters) |
-| `GET /users/{id}/puzzles` | Puzzles (`outcome`, `phase`, `severity`, `account_id`, paging) |
+| `GET /users/{id}/puzzles` | Puzzles (`outcome`, `phase`, `severity`, `account_id`, `limit` ≤ 500, `offset`; the app pages through all of them) |
 | `GET /puzzles/{id}` | One puzzle: start position, the opponent's last move, side to move, full solution, and why the game move was a mistake |
 | `GET /library` | Lichess puzzle library: how many are loaded, and counts per theme |
 | `POST /library/import` | Queue a load of the Lichess puzzle database (`limit`, default 100,000) |
