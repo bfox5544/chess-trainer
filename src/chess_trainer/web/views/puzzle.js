@@ -49,7 +49,7 @@ export async function renderPuzzle(container, context, puzzleId) {
         puzzle.explanation?.length ? h("p", { class: "result-why" }, `Why ${puzzle.played_san} was a mistake`) : null,
         reasonList(puzzle.explanation, puzzle.severity),
       ),
-    finishedLinks: () => button("See it in the game", { icon: "games", href: `#/games/${puzzle.game_id}/${puzzle.ply}` }),
+    finishedLinks: () => button("See it in the game", { icon: "games", href: `#/games/${puzzle.game_id}/${puzzle.ply}?puzzle=${puzzle.id}` }),
     facts: () => [
       ["Came from", chip(`Your ${puzzle.severity}`, puzzle.severity)],
       ["Phase", titleCase(puzzle.phase)],

@@ -115,6 +115,7 @@ export async function renderGame(container, context, gameId, startPly) {
   const players = `${game.white_username}${game.white_rating ? ` (${game.white_rating})` : ""} vs ${game.black_username}${game.black_rating ? ` (${game.black_rating})` : ""}`;
   const meta = [titleCase(game.time_class), formatDate(game.played_at), opening, players, game.result].filter(Boolean).join(" · ");
   const opponentColor = userColor === "white" ? "black" : "white";
+  const fromPuzzle = /^\d+$/.test(context.query.puzzle ?? "") ? context.query.puzzle : null;
   const accuracy = (label, stats, quiet) =>
     stats?.accuracy !== undefined && stats?.accuracy !== null
       ? h("div", { class: `headline-stat${quiet ? " quiet" : ""}` }, h("span", {}, label), h("strong", {}, String(stats.accuracy)))
@@ -128,7 +129,10 @@ export async function renderGame(container, context, gameId, startPly) {
       h(
         "div",
         {},
-        h("a", { class: "back", href: "#/games" }, "← All games"),
+        // Opened from a finished puzzle ("See it in the game"): offer the way back.
+        fromPuzzle
+          ? button("Back to the puzzle", { icon: "puzzle", href: `#/puzzles/${fromPuzzle}`, "data-back": "puzzle" })
+          : h("a", { class: "back", href: "#/games" }, "← All games"),
         h("h1", { class: "display" }, gameTitle(game, userColor)),
         h("p", { class: "muted" }, meta),
       ),
