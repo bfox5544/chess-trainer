@@ -51,7 +51,7 @@ curl localhost:8000/users/1/puzzles      # puzzles from your mistakes
 Tests and linting:
 
 ```bash
-uv run pytest             # 301 tests; integration tests need `docker compose up -d`
+uv run pytest             # 307 tests; integration tests need `docker compose up -d`
 uv run ruff check .
 ```
 
@@ -403,8 +403,16 @@ How a material claim is made:
 
 "Hanging", "ignores the threat" and "stops defending" are only said when
 they are literally true on the board. Otherwise the reason falls back to the
-line and its net result. A mistake with no material or mate consequence is
-called positional rather than given an invented tactic.
+line and its net result. A mistake with no material or mate consequence
+never gets an invented tactic. It gets the positional facts that can be
+checked on the board or in the engine lines instead: the opponent's best line
+keeps checking the king, the reply chases a piece with tempo, the king walk
+gives up castling, a pawn leaves the castled king's shelter, a passed pawn is
+let through, or the engine's move had a plain purpose (castling, developing a
+minor piece, pushing a passed pawn). A mistake made while still clearly
+winning or already lost (±3 pawns) is said to be one. Only when none of these
+applies does it fall back to "the engine prefers X". On one real game
+history that fallback went from 58% of errors to 33%.
 
 ### Lichess puzzle database: a shared library, streamed in
 
@@ -637,8 +645,9 @@ Not built, but the current design was shaped so these fit without rework:
 - Explanations cover material, forks and mates. They don't yet name pins,
   skewers, discovered attacks (the motif tagger does, for recommendations
   only) or trapped pieces (a trap shows up as "after the
-  reply …, material can't be held"), and positional mistakes get a generic
-  sentence.
+  reply …, material can't be held"). About a third of positional mistakes
+  still get only "the engine prefers X": weak squares, bad pieces and pawn
+  structure aren't described yet.
 - There is no light theme and no board/piece theme choice.
 - A position with two different mating moves is rejected as "not unique",
   which loses some legitimate mate puzzles.

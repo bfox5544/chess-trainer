@@ -163,3 +163,104 @@ def test_fork_detection() -> None:
 
 def test_illegal_move_is_not_explained() -> None:
     assert explain_move(facts(uci="e1e3")) == []
+
+
+def test_a_reply_that_chases_a_piece_is_named() -> None:
+    """3. Ng5 lets h6 hit the knight; developing the bishop was better."""
+    reasons = explain_move(
+        facts(
+            fen_before="r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+            uci="f3g5",
+            classification=Classification.INACCURACY,
+            is_best=False,
+            eval_before=Eval(cp=30),
+            eval_after=Eval(cp=-20),
+            best_line=["f1c4", "g8f6"],
+            reply_line=["h7h6", "g5f3"],
+        )
+    )
+    assert [r.text for r in reasons] == [
+        "Allows h6, which gains time by attacking the knight on g5.",
+        "Developing with Bc4 was better.",
+    ]
+
+
+def test_a_king_walk_gives_up_castling() -> None:
+    reasons = explain_move(
+        facts(
+            fen_before="rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+            uci="e1e2",
+            classification=Classification.INACCURACY,
+            is_best=False,
+            eval_before=Eval(cp=30),
+            eval_after=Eval(cp=-40),
+            best_line=["g1f3", "b8c6"],
+            reply_line=["g8f6", "d2d3"],
+        )
+    )
+    assert codes(reasons) == ["castling", "better_plan"]
+
+
+def test_a_pawn_pushed_from_the_king_shelter() -> None:
+    reasons = explain_move(
+        facts(
+            fen_before="r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w kq - 0 6",
+            uci="g2g4",
+            classification=Classification.MISTAKE,
+            is_best=False,
+            eval_before=Eval(cp=30),
+            eval_after=Eval(cp=-120),
+            best_line=["c2c3", "d7d6"],
+            reply_line=["d7d6", "c2c3"],
+        )
+    )
+    assert [r.text for r in reasons] == ["Weakens the pawns in front of White's king."]
+
+
+def test_repeated_checks_in_the_reply_are_an_attack_on_the_king() -> None:
+    reasons = explain_move(
+        facts(
+            fen_before="q3k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+            uci="a1a7",
+            classification=Classification.MISTAKE,
+            is_best=False,
+            eval_before=Eval(cp=50),
+            eval_after=Eval(cp=-50),
+            best_line=["e1d2"],
+            reply_line=["a8e4", "e1d2", "e4d4", "d2c2"],
+        )
+    )
+    assert codes(reasons) == ["king_attack"]
+    assert reasons[0].text == "Lets Black attack White's king: 1...Qe4+ 2. Kd2 Qd4+ 3. Kc2."
+
+
+def test_an_error_that_keeps_a_winning_position() -> None:
+    reasons = explain_move(
+        facts(
+            fen_before=chess.STARTING_FEN,
+            uci="f2f3",
+            classification=Classification.INACCURACY,
+            is_best=False,
+            eval_before=Eval(cp=600),
+            eval_after=Eval(cp=400),
+            best_line=["e2e4", "e7e5"],
+            reply_line=["e7e5", "e2e4"],
+        )
+    )
+    assert [r.text for r in reasons] == ["White is still winning, but e4 was stronger."]
+
+
+def test_the_generic_reason_names_the_engine_move() -> None:
+    reasons = explain_move(
+        facts(
+            fen_before=chess.STARTING_FEN,
+            uci="f2f3",
+            classification=Classification.INACCURACY,
+            is_best=False,
+            eval_before=Eval(cp=30),
+            eval_after=Eval(cp=-40),
+            best_line=["e2e4", "e7e5"],
+            reply_line=["e7e5", "e2e4"],
+        )
+    )
+    assert reasons[0].text.startswith("No material changes hands. The engine prefers e4:")
