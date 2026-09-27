@@ -647,3 +647,15 @@ button.line-move.current { background: var(--accent-soft); color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Games list: filters, count, paging */
+.games-toolbar { align-items: center; margin-bottom: var(--space-2); }
+.games-toolbar .input { max-width: 320px; }
+.list-count { margin: 0 0 var(--space-2); }
+.show-more { display: flex; align-items: center; justify-content: center; gap: var(--space-3); margin-top: var(--space-4); }
+
+/* Game page: back to the list, newer/older game */
+.game-nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.game-nav-steps { display: inline-flex; align-items: center; gap: var(--space-1); }
+.game-nav-steps .btn { min-height: 32px; padding: 0 10px; font-size: 0.86rem; }
+.game-nav-steps .muted { margin-right: var(--space-1); }

@@ -76,7 +76,7 @@ def games(
     user: UserDep,
     session: SessionDep,
     account_id: int | None = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    limit: Annotated[int, Query(ge=1, le=500)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[UserGame]:
     """The user's games across all linked accounts, newest first, with the

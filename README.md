@@ -68,7 +68,7 @@ uv run ruff check .
 | `GET /jobs/{id}` | Status, progress, result, and child jobs |
 | `GET /users/{id}/sync` | Automatic sync interval, and an import of your games being analyzed right now (for the app to follow) |
 | `GET /accounts/{id}/games` | Stored games, newest first |
-| `GET /users/{id}/games` | Games across all accounts with your color, result, and accuracy |
+| `GET /users/{id}/games` | Games across all accounts with your color, result, and accuracy (`account_id`, `limit` ≤ 500, `offset`; the app pages through all of them) |
 | `GET /games/{id}/analysis` | Game report: every move classified and explained, per-side totals, and the game's key moments (its turning points from your side, each with a one-line summary) |
 | `GET /users/{id}/report` | Weakness report (`account_id`, `time_class`, `since` filters) |
 | `GET /users/{id}/highlights` | Your great and brilliant moves, newest game first (`kind`, `account_id`, `time_class`, `limit`, `offset`), with counts and the number of analyzed games not yet checked for them |
@@ -94,13 +94,16 @@ Interactive docs are served at `/docs`.
 
 A single-page app in `src/chess_trainer/web/`, served by the API at `/app`
 (same origin, so no CORS setup). Navigation is a narrow icon rail (a tab bar on
-phones), so the board pages get the width.
+phones), so the board pages get the width. Every page sets the browser tab
+title, and going back returns a list page to where you were scrolled and how
+many rows you had open: those values are kept on the history entry itself, so
+following a link to the same page still starts fresh.
 
 | Page | What it does |
 |---|---|
 | Home | Accuracy and error rate, what to work on, recent games, next puzzle |
-| Games | Game list; each game opens with its result and both accuracies up top, the board with an eval bar and a winning-chances graph under it, and a coach card for the current move: its class (great `!`, brilliant `!!`, and `□` for a forced move, the only legal one), winning chances before and after, the reasons it was good or bad, and the best line. Tabs below hold the move list, "Key moments" (the game's turning points with a line on each; click one to jump to it) and a per-side summary. "Great and brilliant moves" lists every one you have played, each opening the game at that move |
-| Puzzles | Three sources: puzzles from your own mistakes (opening on the unsolved ones, with solved ones a click away); "For you", Lichess puzzles picked from your puzzle rating, the tactics you miss or allow in your games and the openings you play, with the reasons listed; and the Lichess database browsed by difficulty and theme. Solve by clicking or dragging; finished Lichess puzzles move your puzzle rating. After any puzzle, step back through its moves (← → Home End, the buttons under the board, or click a move), and "Keep playing" carries on against the engine with each of your moves scored as in game analysis |
+| Games | Every game, searchable by opponent or opening and filtered by result, colour, time control and account (the filters stay in the URL), 50 rows at a time. The game page goes back to the list as you filtered it, and "Newer"/"Older" step through that list. Each game opens with its result and both accuracies up top, the board with an eval bar and a winning-chances graph under it, and a coach card for the current move: its class (great `!`, brilliant `!!`, and `□` for a forced move, the only legal one), winning chances before and after, the reasons it was good or bad, and the best line. Tabs below hold the move list, "Key moments" (the game's turning points with a line on each; click one to jump to it) and a per-side summary. "Great and brilliant moves" lists every one you have played, each opening the game at that move |
+| Puzzles | Three sources: puzzles from your own mistakes (opening on the unsolved ones, with solved ones a click away, 40 cards at a time); "For you", Lichess puzzles picked from your puzzle rating, the tactics you miss or allow in your games and the openings you play, with the reasons listed; and the Lichess database browsed by difficulty and theme. Solve by clicking or dragging; finished Lichess puzzles move your puzzle rating. After any puzzle, step back through its moves (← → Home End, the buttons under the board, or click a move), and "Keep playing" carries on against the engine with each of your moves scored as in game analysis |
 | Stats | Move quality, accuracy by game, and errors by phase, clock, and opening. Click an opening to see its line on a board and go through your games in it, stopping at each of your errors to show the move you should have played. "Mistakes you repeat" lists positions you went wrong in more than once; each opens on a board with your moves and the better one, its best continuation, and "Play on from here" to continue against the engine with your moves scored |
 | Import | Link accounts and import; progress shows as a banner on every page. After the first import, new games are imported and analyzed automatically every 15 minutes |
 

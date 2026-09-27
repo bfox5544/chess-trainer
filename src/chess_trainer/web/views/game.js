@@ -7,6 +7,7 @@ import { append, clear, formatClock, formatDate, formatEval, h, titleCase } from
 import { createKeyMoments } from "../moments.js";
 import { HIGHLIGHTS, MOVE_KINDS, button, chip, emptyState, moveKind, reasonList, tabs } from "../ui.js";
 import { Chess } from "../vendor/chess.js";
+import { GAME_LIST_KEY } from "./games.js";
 
 const ERRORS = ["inaccuracy", "mistake", "blunder"];
 const squaresOf = (uci) => [uci.slice(0, 2), uci.slice(2, 4)];
@@ -66,6 +67,40 @@ function lineTable(fen, sans) {
     );
   }
   return h("div", { class: "line-table" }, rows);
+}
+
+/**
+ * "← All games" back to the list as it was filtered, plus newer/older game
+ * buttons that step through that same list (shared by views/games.js).
+ */
+function gameNav(gameId) {
+  let shared = null;
+  try {
+    shared = JSON.parse(sessionStorage.getItem(GAME_LIST_KEY) || "null");
+  } catch {
+    /* storage unavailable */
+  }
+  const index = shared?.ids?.indexOf(gameId) ?? -1;
+  const back = h("a", { class: "back", href: index >= 0 ? shared.hash : "#/games" }, "← All games");
+  if (index < 0) return h("div", { class: "game-nav" }, back);
+  const newer = shared.ids[index - 1];
+  const older = shared.ids[index + 1];
+  const step = (id, label, iconName) =>
+    id
+      ? button(label, { variant: "ghost", icon: iconName, href: `#/games/${id}`, "data-step": label })
+      : button(label, { variant: "ghost", icon: iconName, disabled: true });
+  return h(
+    "div",
+    { class: "game-nav" },
+    back,
+    h(
+      "span",
+      { class: "game-nav-steps" },
+      h("span", { class: "muted small" }, `${index + 1} of ${shared.ids.length}`),
+      step(newer, "Newer", "prev"),
+      step(older, "Older", "next"),
+    ),
+  );
 }
 
 /** The page title from the user's side: "You won with White". */
@@ -132,7 +167,7 @@ export async function renderGame(container, context, gameId, startPly) {
         // Opened from a finished puzzle ("See it in the game"): offer the way back.
         fromPuzzle
           ? button("Back to the puzzle", { icon: "puzzle", href: `#/puzzles/${fromPuzzle}`, "data-back": "puzzle" })
-          : h("a", { class: "back", href: "#/games" }, "← All games"),
+          : gameNav(Number(gameId)),
         h("h1", { class: "display" }, gameTitle(game, userColor)),
         h("p", { class: "muted" }, meta),
       ),

@@ -72,3 +72,32 @@ export function titleCase(text) {
 export function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
+
+// --- Per-visit view state ------------------------------------------------------
+// Small values (scroll position, how many rows are shown) kept on the current
+// browser-history entry. Going back to a page finds them again; following a
+// link to the same page starts fresh, because that is a new entry.
+
+export function viewState(key, fallback) {
+  const value = history.state?.[key];
+  return value === undefined ? fallback : value;
+}
+
+export function saveViewState(key, value) {
+  try {
+    history.replaceState({ ...(history.state || {}), [key]: value }, "");
+  } catch {
+    /* history unavailable (sandboxed frame): the value just isn't kept */
+  }
+}
+
+/** Rewrite the hash's query string without a new history entry or a re-render. */
+export function replaceQuery(path, params) {
+  const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== "" && value != null));
+  const text = search.toString();
+  try {
+    history.replaceState(history.state, "", `#/${path}${text ? `?${text}` : ""}`);
+  } catch {
+    /* ignore */
+  }
+}

@@ -4,7 +4,7 @@
 
 import { api } from "../api.js";
 import { miniBoard } from "../board.js";
-import { append, clear, h, plural, titleCase } from "../dom.js";
+import { append, clear, h, plural, replaceQuery, saveViewState, titleCase, viewState } from "../dom.js";
 import { clearHistory, isSolved, loadHistory } from "../history.js";
 import { jobs } from "../jobs.js";
 import { button, chip, confirmDialog, emptyState, loading, notice, pageHeader, segmented, select, statTile, themeLabel } from "../ui.js";
@@ -13,6 +13,9 @@ import { LIBRARY_PREFIX, filterQuery, openRandomLibraryPuzzle } from "./library-
 import { renderRecommendedHub } from "./recommended.js";
 
 const PHASES = [["", "All"], ["opening", "Opening"], ["middlegame", "Middlegame"], ["endgame", "Endgame"]];
+
+// Puzzle cards drawn at a time; each has a mini board, so hundreds at once is slow.
+const PAGE = 40;
 
 const SOURCES = [["mine", "From your games"], ["foryou", "For you"], ["lichess", "Lichess database"]];
 
@@ -52,13 +55,17 @@ export async function renderPuzzles(container, context) {
   let history = loadHistory(user.id);
   let phase = PHASES.some(([value]) => value === context.query.phase) ? context.query.phase : "";
   // Open on what is left to do; solved puzzles are one click away.
-  let status = "unsolved";
+  let status = ["solved", "all"].includes(context.query.status) ? context.query.status.replace("all", "") : "unsolved";
+  let shown = viewState("shown", PAGE);
+  const more = h("div");
   const summary = h("div", { class: "stat-row" });
   const grid = h("div", { class: "puzzle-grid" });
   const startSlot = h("span");
   const statusSlot = h("span");
   const setStatus = (value) => {
     status = value;
+    shown = PAGE;
+    saveViewState("shown", shown);
     render();
   };
 
@@ -91,7 +98,9 @@ export async function renderPuzzles(container, context) {
     const hadFocus = statusSlot.contains(document.activeElement);
     clear(statusSlot).append(segmented(statuses, status, setStatus, "Status"));
     if (hadFocus) statusSlot.querySelector('[aria-pressed="true"]')?.focus();
+    replaceQuery("puzzles", { phase, status: status === "unsolved" ? "" : status || "all" });
     clear(grid);
+    clear(more);
     if (!visible.length) {
       const allDone = status === "unsolved" && solved.length === puzzles.length;
       const text = allDone
@@ -112,7 +121,24 @@ export async function renderPuzzles(container, context) {
       );
       return;
     }
-    append(grid, visible.map((puzzle) => puzzleCard(puzzle, history[puzzle.id])));
+    append(grid, visible.slice(0, shown).map((puzzle) => puzzleCard(puzzle, history[puzzle.id])));
+    if (visible.length > shown) {
+      append(
+        more,
+        h(
+          "div",
+          { class: "show-more" },
+          button(`Show ${Math.min(PAGE, visible.length - shown)} more`, {
+            onclick: () => {
+              shown += PAGE;
+              saveViewState("shown", shown);
+              render();
+            },
+          }),
+          h("span", { class: "muted small" }, `Showing ${shown} of ${visible.length}`),
+        ),
+      );
+    }
   };
 
   append(
@@ -123,10 +149,11 @@ export async function renderPuzzles(container, context) {
     h(
       "div",
       { class: "toolbar" },
-      segmented(PHASES, phase, (value) => { phase = value; render(); }, "Game phase"),
+      segmented(PHASES, phase, (value) => { phase = value; shown = PAGE; saveViewState("shown", shown); render(); }, "Game phase"),
       statusSlot,
     ),
     grid,
+    more,
     h(
       "p",
       { class: "muted small footnote" },

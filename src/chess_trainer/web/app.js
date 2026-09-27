@@ -2,7 +2,7 @@
 // There is no login yet, so the chosen profile is just remembered locally.
 
 import { api } from "./api.js";
-import { append, clear, h } from "./dom.js";
+import { append, clear, h, saveViewState, viewState } from "./dom.js";
 import { icon } from "./icons.js";
 import { jobs, renderJobBanner } from "./jobs.js";
 import { sound } from "./sounds.js";
@@ -143,10 +143,36 @@ function renderNav() {
   append(tabbar, NAV.map((item) => navLink(item, section)), navLink({ route: "import", label: "Import", icon: "import" }, section), soundToggle());
 }
 
+const APP_NAME = "Chess Trainer";
+
+/** The browser tab title: the page's own heading, then the app name. */
+function pageTitle(container) {
+  const heading = container.querySelector("h1")?.textContent.trim();
+  return heading ? `${heading} · ${APP_NAME}` : APP_NAME;
+}
+
+// Keep the scroll position on the current history entry (see viewState).
+// Saving is debounced; a save still pending when the page changes is dropped
+// so it can't land on the next page's entry.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+let scrollTimer = null;
+window.addEventListener(
+  "scroll",
+  () => {
+    clearTimeout(scrollTimer);
+    const hash = location.hash;
+    scrollTimer = setTimeout(() => {
+      if (location.hash === hash) saveViewState("scrollY", Math.round(window.scrollY));
+    }, 150);
+  },
+  { passive: true },
+);
+
 async function route() {
   const [path, queryText = ""] = location.hash.replace(/^#\/?/, "").split("?");
   const [section = "", id, extra] = path.split("/");
   context.query = Object.fromEntries(new URLSearchParams(queryText));
+  clearTimeout(scrollTimer);
   const token = ++renderToken;
   if (cleanup) cleanup();
   cleanup = null;
@@ -163,7 +189,9 @@ async function route() {
     }
     clear(view).append(container);
     cleanup = typeof teardown === "function" ? teardown : null;
-    window.scrollTo(0, 0);
+    document.title = pageTitle(container);
+    // Back/forward returns to where the page was scrolled; a new visit starts at the top.
+    window.scrollTo(0, viewState("scrollY", 0));
   } catch (error) {
     if (token !== renderToken) return;
     clear(view).append(

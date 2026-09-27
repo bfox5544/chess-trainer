@@ -75,6 +75,7 @@ export const api = {
   job: (jobId) => request("GET", `/jobs/${jobId}`),
   userGames: (userId, filters = {}) =>
     request("GET", `/users/${userId}/games${query({ limit: 100, ...filters })}`),
+  allUserGames: (userId, filters = {}) => everyPage((page) => `/users/${userId}/games${query({ ...filters, ...page })}`),
   gameAnalysis: (gameId) => request("GET", `/games/${gameId}/analysis`),
   opening: (userId, filters) => request("GET", `/users/${userId}/opening${query(filters)}`),
   highlights: (userId, filters = {}) => request("GET", `/users/${userId}/highlights${query(filters)}`),
